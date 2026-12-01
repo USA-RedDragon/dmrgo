@@ -322,6 +322,10 @@ ignore_files:
   - v2/mototrbo/ars/message.go
   - v2/mototrbo/lrrp/errors.go
   - v2/mototrbo/lrrp/lrrp.go
+  - v2/mototrbo/lrrp/request.go
+  - v2/mototrbo/lrrp/requestid.go
+  - v2/mototrbo/lrrp/result.go
+  - v2/mototrbo/lrrp/subscription.go
   - v2/mototrbo/tms/errors.go
   - v2/mototrbo/tms/message.go
   - v2/mototrbo/tms/tms.go
