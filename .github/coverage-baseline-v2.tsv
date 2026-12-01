@@ -159,7 +159,7 @@ v2/internal/rftx/site.go	106	83
 v2/internal/testmode/cases.go	26	25
 v2/internal/testmode/testmode.go	5	3
 v2/internal/testscen/testscen.go	27	26
-v2/internal/testseed/testseed.go	161	131
+v2/internal/testseed/testseed.go	161	112
 v2/internal/text/text.go	112	111
 v2/internal/text/texttest/texttest.go	32	27
 v2/internal/udttext/udttext.go	49	47
@@ -299,7 +299,7 @@ v2/rf/discext.go	63	57
 v2/rf/discrx.go	588	565
 v2/rf/discsoft.go	28	22
 v2/rf/exact.go	263	263
-v2/rf/exact_amd64.go	62	62
+v2/rf/exact_amd64.go	62	59
 v2/rf/ext.go	1184	1170
 v2/rf/fastmath.go	60	60
 v2/rf/fir96.go	1	1
@@ -311,9 +311,9 @@ v2/rf/iqfine.go	127	117
 v2/rf/iqformat.go	18	18
 v2/rf/iqlow.go	198	195
 v2/rf/iqpower.go	16	16
-v2/rf/iqrefill.go	343	330
+v2/rf/iqrefill.go	343	329
 v2/rf/iqrefill_host.go	6	6
-v2/rf/lean.go	1442	1414
+v2/rf/lean.go	1442	1413
 v2/rf/leanfec.go	265	263
 v2/rf/leanfront.go	169	151
 v2/rf/leanlevel.go	252	251
