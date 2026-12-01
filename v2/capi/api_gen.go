@@ -2886,6 +2886,7 @@ func in_lip_ReportAck(s *C.dmrgo_lip_report_ack_t) (d g_lip.ReportAck) {
 
 func in_location_Fix(s *C.dmrgo_location_fix_t) (d g_location.Fix) {
 	d.Format = g_location.Format(s.format)
+	d.Document = g_mototrbo_lrrp.DocumentID(s.document)
 	d.Source = uint32(s.source)
 	d.Destination = uint32(s.destination)
 	d.Valid = bool(s.valid)
@@ -2921,6 +2922,7 @@ func in_location_Header(s *C.dmrgo_location_header_t) (d g_location.Header) {
 func out_location_Fix(d *C.dmrgo_location_fix_t, s *g_location.Fix, oc *outc) {
 	_ = oc
 	d.format = C.dmrgo_location_format_t(s.Format)
+	d.document = C.dmrgo_lrrp_document_id_t(s.Document)
 	d.source = C.uint32_t(s.Source)
 	d.destination = C.uint32_t(s.Destination)
 	d.valid = C.bool(s.Valid)
@@ -3188,6 +3190,32 @@ func in_mototrbo_lrrp_Message(s *C.dmrgo_lrrp_message_t) (d g_mototrbo_lrrp.Mess
 	d.Request = in_mototrbo_lrrp_Request(&s.request)
 	d.Report = in_mototrbo_lrrp_Report(&s.report)
 	return
+}
+
+func in_mototrbo_lrrp_Subscription(s *C.dmrgo_lrrp_subscription_t) (d g_mototrbo_lrrp.Subscription) {
+	d.ID = *(*[16]byte)(unsafe.Pointer(&s.id))
+	d.IDLength = uint8(s.id_length)
+	d.Interval = time.Duration(s.interval)
+	d.State = g_mototrbo_lrrp.SubscriptionState(s.state)
+	d.Result = g_mototrbo_lrrp.ResultCode(s.result)
+	d.HasResult = bool(s.has_result)
+	d.SentAt = time.Duration(s.sent_at)
+	d.AnsweredAt = time.Duration(s.answered_at)
+	d.ReportedAt = time.Duration(s.reported_at)
+	return
+}
+
+func out_mototrbo_lrrp_Subscription(d *C.dmrgo_lrrp_subscription_t, s *g_mototrbo_lrrp.Subscription, oc *outc) {
+	_ = oc
+	*(*[16]byte)(unsafe.Pointer(&d.id)) = s.ID
+	d.id_length = C.uint8_t(s.IDLength)
+	d.interval = C.dmrgo_duration_t(s.Interval)
+	d.state = C.dmrgo_lrrp_subscription_state_t(s.State)
+	d.result = C.dmrgo_lrrp_result_code_t(s.Result)
+	d.has_result = C.bool(s.HasResult)
+	d.sent_at = C.dmrgo_duration_t(s.SentAt)
+	d.answered_at = C.dmrgo_duration_t(s.AnsweredAt)
+	d.reported_at = C.dmrgo_duration_t(s.ReportedAt)
 }
 
 func out_mototrbo_tms_Header(d *C.dmrgo_tms_header_t, s *g_mototrbo_tms.Header, oc *outc) {
@@ -6954,6 +6982,26 @@ func fromC_mototrbo_lrrp_Report(s *C.dmrgo_lrrp_report_t) g_mototrbo_lrrp.Report
 
 func fromC_mototrbo_lrrp_Request(s *C.dmrgo_lrrp_request_t) g_mototrbo_lrrp.Request {
 	return in_mototrbo_lrrp_Request(s)
+}
+
+func fromC_mototrbo_lrrp_Subscription(s *C.dmrgo_lrrp_subscription_t) g_mototrbo_lrrp.Subscription {
+	return in_mototrbo_lrrp_Subscription(s)
+}
+
+func in_mototrbo_lrrp_SubscriptionParams(s *C.dmrgo_lrrp_subscription_params_t) (d g_mototrbo_lrrp.SubscriptionParams) {
+	d.StaleIntervals = uint32(s.stale_intervals)
+	d.AnswerWait = time.Duration(s.answer_wait)
+	return
+}
+
+func out_mototrbo_lrrp_SubscriptionParams(d *C.dmrgo_lrrp_subscription_params_t, s *g_mototrbo_lrrp.SubscriptionParams, oc *outc) {
+	_ = oc
+	d.stale_intervals = C.uint32_t(s.StaleIntervals)
+	d.answer_wait = C.dmrgo_duration_t(s.AnswerWait)
+}
+
+func fromC_mototrbo_lrrp_SubscriptionParams(s *C.dmrgo_lrrp_subscription_params_t) g_mototrbo_lrrp.SubscriptionParams {
+	return in_mototrbo_lrrp_SubscriptionParams(s)
 }
 
 func in_mototrbo_lrrp_Time(s *C.dmrgo_lrrp_time_t) (d g_mototrbo_lrrp.Time) {
@@ -34409,6 +34457,34 @@ func dmrgo_location_decoder_decode(c_self *C.dmrgo_location_decoder_t, c_h *C.dm
 	return C.DMRGO_OK
 }
 
+//export dmrgo_location_fix_matches_request_id
+func dmrgo_location_fix_matches_request_id(c_self *C.dmrgo_location_fix_t, c_id *C.uint8_t, c_id_len C.size_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_location.Fix
+	x = in_location_Fix(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.MatchesRequestID(a_id)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
 //export dmrgo_location_format_string
 func dmrgo_location_format_string(c_self C.dmrgo_location_format_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
 	defer recoverTo(&rc)
@@ -35238,6 +35314,153 @@ func dmrgo_lrrp_message_append_binary(c_self *C.dmrgo_lrrp_message_t, c_dst *C.u
 	return C.DMRGO_OK
 }
 
+//export dmrgo_lrrp_message_set_immediate_request
+func dmrgo_lrrp_message_set_immediate_request(c_self *C.dmrgo_lrrp_message_t, c_id *C.uint8_t, c_id_len C.size_t, c_arena unsafe.Pointer, c_arena_cap C.size_t, c_arena_len *C.size_t, c_arena_need *C.size_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if !lenOK(unsafe.Pointer(c_arena), c_arena_cap, 1) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_arena_len != nil {
+		if *c_arena_len > c_arena_cap {
+			return fail(C.DMRGO_ERR_ARG)
+		}
+		oc.need = int(*c_arena_len)
+	}
+	oc.setArena(c_arena, c_arena_cap)
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Message
+	x = in_mototrbo_lrrp_Message(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.SetImmediateRequest(a_id)
+	var ws_self C.dmrgo_lrrp_message_t
+	ws_self = *c_self
+	ws_self.document = C.dmrgo_lrrp_document_id_t(x.Document)
+	ws_self.length = C.uint32_t(x.Length)
+	out_mototrbo_lrrp_Request(&ws_self.request, &x.Request, oc)
+	if c_arena_need != nil {
+		*c_arena_need = C.size_t(oc.reported())
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	if c_arena_len != nil {
+		*c_arena_len = C.size_t(oc.need)
+	}
+	if r0 != nil {
+		return setErr(r0)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_message_set_stop_request
+func dmrgo_lrrp_message_set_stop_request(c_self *C.dmrgo_lrrp_message_t, c_id *C.uint8_t, c_id_len C.size_t, c_arena unsafe.Pointer, c_arena_cap C.size_t, c_arena_len *C.size_t, c_arena_need *C.size_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if !lenOK(unsafe.Pointer(c_arena), c_arena_cap, 1) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_arena_len != nil {
+		if *c_arena_len > c_arena_cap {
+			return fail(C.DMRGO_ERR_ARG)
+		}
+		oc.need = int(*c_arena_len)
+	}
+	oc.setArena(c_arena, c_arena_cap)
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Message
+	x = in_mototrbo_lrrp_Message(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.SetStopRequest(a_id)
+	var ws_self C.dmrgo_lrrp_message_t
+	ws_self = *c_self
+	ws_self.document = C.dmrgo_lrrp_document_id_t(x.Document)
+	ws_self.length = C.uint32_t(x.Length)
+	out_mototrbo_lrrp_Request(&ws_self.request, &x.Request, oc)
+	if c_arena_need != nil {
+		*c_arena_need = C.size_t(oc.reported())
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	if c_arena_len != nil {
+		*c_arena_len = C.size_t(oc.need)
+	}
+	if r0 != nil {
+		return setErr(r0)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_message_set_triggered_request
+func dmrgo_lrrp_message_set_triggered_request(c_self *C.dmrgo_lrrp_message_t, c_id *C.uint8_t, c_id_len C.size_t, c_interval_seconds C.uint32_t, c_arena unsafe.Pointer, c_arena_cap C.size_t, c_arena_len *C.size_t, c_arena_need *C.size_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if !lenOK(unsafe.Pointer(c_arena), c_arena_cap, 1) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_arena_len != nil {
+		if *c_arena_len > c_arena_cap {
+			return fail(C.DMRGO_ERR_ARG)
+		}
+		oc.need = int(*c_arena_len)
+	}
+	oc.setArena(c_arena, c_arena_cap)
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Message
+	x = in_mototrbo_lrrp_Message(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.SetTriggeredRequest(a_id, uint32(c_interval_seconds))
+	var ws_self C.dmrgo_lrrp_message_t
+	ws_self = *c_self
+	ws_self.document = C.dmrgo_lrrp_document_id_t(x.Document)
+	ws_self.length = C.uint32_t(x.Length)
+	out_mototrbo_lrrp_Request(&ws_self.request, &x.Request, oc)
+	if c_arena_need != nil {
+		*c_arena_need = C.size_t(oc.reported())
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	if c_arena_len != nil {
+		*c_arena_len = C.size_t(oc.need)
+	}
+	if r0 != nil {
+		return setErr(r0)
+	}
+	return C.DMRGO_OK
+}
+
 //export dmrgo_lrrp_message_string
 func dmrgo_lrrp_message_string(c_self *C.dmrgo_lrrp_message_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
 	defer recoverTo(&rc)
@@ -35311,6 +35534,31 @@ func dmrgo_lrrp_operation_error_string(c_self *C.dmrgo_lrrp_operation_error_t, c
 	r0 := x.String()
 	_ = r0
 	putStr(c_out, c_out_cap, c_out_len, c_out_need, r0, oc)
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_parse_subscription_state
+func dmrgo_lrrp_parse_subscription_state(c_name *C.char, c_name_len C.size_t, c_subscription_state *C.dmrgo_lrrp_subscription_state_t, c_ok *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_name), c_name_len, unsafe.Sizeof(*c_name)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_name == nil && c_name_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	r0, r1 := g_mototrbo_lrrp.ParseSubscriptionState(cStr(c_name, c_name_len))
+	_ = r0
+	_ = r1
+	if c_subscription_state != nil {
+		*c_subscription_state = C.dmrgo_lrrp_subscription_state_t(r0)
+	}
+	if c_ok != nil {
+		*c_ok = C.bool(r1)
+	}
 	if oc.short {
 		return fail(C.DMRGO_ERR_SHORT)
 	}
@@ -35568,6 +35816,58 @@ func dmrgo_lrrp_report_append_binary(c_self *C.dmrgo_lrrp_report_t, c_dst *C.uin
 	return C.DMRGO_OK
 }
 
+//export dmrgo_lrrp_report_matches_request_id
+func dmrgo_lrrp_report_matches_request_id(c_self *C.dmrgo_lrrp_report_t, c_id *C.uint8_t, c_id_len C.size_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Report
+	x = in_mototrbo_lrrp_Report(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.MatchesRequestID(a_id)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_report_outcome
+func dmrgo_lrrp_report_outcome(c_self *C.dmrgo_lrrp_report_t, c_result_code *C.dmrgo_lrrp_result_code_t, c_ok *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Report
+	x = in_mototrbo_lrrp_Report(&(*c_self))
+	r0, r1 := x.Outcome()
+	_ = r0
+	_ = r1
+	if c_result_code != nil {
+		*c_result_code = C.dmrgo_lrrp_result_code_t(r0)
+	}
+	if c_ok != nil {
+		*c_ok = C.bool(r1)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
 //export dmrgo_lrrp_report_string
 func dmrgo_lrrp_report_string(c_self *C.dmrgo_lrrp_report_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
 	defer recoverTo(&rc)
@@ -35623,6 +35923,34 @@ func dmrgo_lrrp_request_append_binary(c_self *C.dmrgo_lrrp_request_t, c_dst *C.u
 	return C.DMRGO_OK
 }
 
+//export dmrgo_lrrp_request_matches_request_id
+func dmrgo_lrrp_request_matches_request_id(c_self *C.dmrgo_lrrp_request_t, c_id *C.uint8_t, c_id_len C.size_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Request
+	x = in_mototrbo_lrrp_Request(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.MatchesRequestID(a_id)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
 //export dmrgo_lrrp_request_string
 func dmrgo_lrrp_request_string(c_self *C.dmrgo_lrrp_request_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
 	defer recoverTo(&rc)
@@ -35647,6 +35975,55 @@ func dmrgo_lrrp_request_string(c_self *C.dmrgo_lrrp_request_t, c_out *C.char, c_
 	return C.DMRGO_OK
 }
 
+//export dmrgo_lrrp_result_class_string
+func dmrgo_lrrp_result_class_string(c_self C.dmrgo_lrrp_result_class_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_out), c_out_cap, unsafe.Sizeof(*c_out)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_out == nil && c_out_cap > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	r0 := g_mototrbo_lrrp.ResultClass(c_self).String()
+	_ = r0
+	putStr(c_out, c_out_cap, c_out_len, c_out_need, r0, oc)
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_result_code_accepted
+func dmrgo_lrrp_result_code_accepted(c_self C.dmrgo_lrrp_result_code_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	r0 := g_mototrbo_lrrp.ResultCode(c_self).Accepted()
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_result_code_class
+func dmrgo_lrrp_result_code_class(c_self C.dmrgo_lrrp_result_code_t, c_out *C.dmrgo_lrrp_result_class_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	r0 := g_mototrbo_lrrp.ResultCode(c_self).Class()
+	_ = r0
+	if c_out != nil {
+		*c_out = C.dmrgo_lrrp_result_class_t(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
 //export dmrgo_lrrp_result_code_string
 func dmrgo_lrrp_result_code_string(c_self C.dmrgo_lrrp_result_code_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
 	defer recoverTo(&rc)
@@ -35658,6 +36035,352 @@ func dmrgo_lrrp_result_code_string(c_self C.dmrgo_lrrp_result_code_t, c_out *C.c
 		return fail(C.DMRGO_ERR_ARG)
 	}
 	r0 := g_mototrbo_lrrp.ResultCode(c_self).String()
+	_ = r0
+	putStr(c_out, c_out_cap, c_out_len, c_out_need, r0, oc)
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_result_code_temporary
+func dmrgo_lrrp_result_code_temporary(c_self C.dmrgo_lrrp_result_code_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	r0 := g_mototrbo_lrrp.ResultCode(c_self).Temporary()
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_same_request_id
+func dmrgo_lrrp_same_request_id(c_a *C.uint8_t, c_a_len C.size_t, c_b *C.uint8_t, c_b_len C.size_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_a), c_a_len, unsafe.Sizeof(*c_a)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if !lenOK(unsafe.Pointer(c_b), c_b_len, unsafe.Sizeof(*c_b)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_a == nil && c_a_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_a []byte
+	a_a = cSlice[byte](unsafe.Pointer(c_a), c_a_len)
+	if c_b == nil && c_b_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_b []byte
+	a_b = cSlice[byte](unsafe.Pointer(c_b), c_b_len)
+	r0 := g_mototrbo_lrrp.SameRequestID(a_a, a_b)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_answer
+func dmrgo_lrrp_subscription_answer(c_self *C.dmrgo_lrrp_subscription_t, c_code C.dmrgo_lrrp_result_code_t, c_now C.dmrgo_duration_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	r0 := x.Answer(g_mototrbo_lrrp.ResultCode(c_code), time.Duration(c_now))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	ws_self.state = C.dmrgo_lrrp_subscription_state_t(x.State)
+	ws_self.result = C.dmrgo_lrrp_result_code_t(x.Result)
+	ws_self.has_result = C.bool(x.HasResult)
+	ws_self.answered_at = C.dmrgo_duration_t(x.AnsweredAt)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_matches
+func dmrgo_lrrp_subscription_matches(c_self *C.dmrgo_lrrp_subscription_t, c_id *C.uint8_t, c_id_len C.size_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.Matches(a_id)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_report
+func dmrgo_lrrp_subscription_report(c_self *C.dmrgo_lrrp_subscription_t, c_now C.dmrgo_duration_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	r0 := x.Report(time.Duration(c_now))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	ws_self.state = C.dmrgo_lrrp_subscription_state_t(x.State)
+	ws_self.result = C.dmrgo_lrrp_result_code_t(x.Result)
+	ws_self.has_result = C.bool(x.HasResult)
+	ws_self.reported_at = C.dmrgo_duration_t(x.ReportedAt)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_request_id
+func dmrgo_lrrp_subscription_request_id(c_self *C.dmrgo_lrrp_subscription_t, c_out *C.uint8_t, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_out), c_out_cap, unsafe.Sizeof(*c_out)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	if c_out_len == nil || (c_out == nil && c_out_cap > 0) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	r0 := x.RequestID()
+	_ = r0
+	putSlice(unsafe.Slice((*byte)(unsafe.Pointer(c_out)), int(c_out_cap)), c_out_len, c_out_need, r0, oc)
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_resend
+func dmrgo_lrrp_subscription_resend(c_self *C.dmrgo_lrrp_subscription_t, c_now C.dmrgo_duration_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	r0 := x.Resend(time.Duration(c_now))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	ws_self.state = C.dmrgo_lrrp_subscription_state_t(x.State)
+	ws_self.result = C.dmrgo_lrrp_result_code_t(x.Result)
+	ws_self.has_result = C.bool(x.HasResult)
+	ws_self.sent_at = C.dmrgo_duration_t(x.SentAt)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_settle
+func dmrgo_lrrp_subscription_settle(c_self *C.dmrgo_lrrp_subscription_t, c_now C.dmrgo_duration_t, c_p *C.dmrgo_lrrp_subscription_params_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	if c_p == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	r0 := x.Settle(time.Duration(c_now), *(*g_mototrbo_lrrp.SubscriptionParams)(unsafe.Pointer(c_p)))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	ws_self.state = C.dmrgo_lrrp_subscription_state_t(x.State)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_start
+func dmrgo_lrrp_subscription_start(c_self *C.dmrgo_lrrp_subscription_t, c_id *C.uint8_t, c_id_len C.size_t, c_interval C.dmrgo_duration_t, c_now C.dmrgo_duration_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_id), c_id_len, unsafe.Sizeof(*c_id)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	if c_id == nil && c_id_len > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var a_id []byte
+	a_id = cSlice[byte](unsafe.Pointer(c_id), c_id_len)
+	r0 := x.Start(a_id, time.Duration(c_interval), time.Duration(c_now))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	out_mototrbo_lrrp_Subscription(&ws_self, &x, oc)
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	if r0 != nil {
+		return setErr(r0)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_status
+func dmrgo_lrrp_subscription_status(c_self *C.dmrgo_lrrp_subscription_t, c_now C.dmrgo_duration_t, c_p *C.dmrgo_lrrp_subscription_params_t, c_out *C.dmrgo_lrrp_subscription_state_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	if c_p == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	r0 := x.Status(time.Duration(c_now), *(*g_mototrbo_lrrp.SubscriptionParams)(unsafe.Pointer(c_p)))
+	_ = r0
+	if c_out != nil {
+		*c_out = C.dmrgo_lrrp_subscription_state_t(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_stop_answer
+func dmrgo_lrrp_subscription_stop_answer(c_self *C.dmrgo_lrrp_subscription_t, c_code C.dmrgo_lrrp_result_code_t, c_now C.dmrgo_duration_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	r0 := x.StopAnswer(g_mototrbo_lrrp.ResultCode(c_code), time.Duration(c_now))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	ws_self.state = C.dmrgo_lrrp_subscription_state_t(x.State)
+	ws_self.result = C.dmrgo_lrrp_result_code_t(x.Result)
+	ws_self.has_result = C.bool(x.HasResult)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_stop_sent
+func dmrgo_lrrp_subscription_stop_sent(c_self *C.dmrgo_lrrp_subscription_t, c_now C.dmrgo_duration_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if c_self == nil {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	var x g_mototrbo_lrrp.Subscription
+	x = in_mototrbo_lrrp_Subscription(&(*c_self))
+	r0 := x.StopSent(time.Duration(c_now))
+	var ws_self C.dmrgo_lrrp_subscription_t
+	ws_self = *c_self
+	ws_self.state = C.dmrgo_lrrp_subscription_state_t(x.State)
+	ws_self.result = C.dmrgo_lrrp_result_code_t(x.Result)
+	ws_self.has_result = C.bool(x.HasResult)
+	ws_self.sent_at = C.dmrgo_duration_t(x.SentAt)
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	*c_self = ws_self
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_state_open
+func dmrgo_lrrp_subscription_state_open(c_self C.dmrgo_lrrp_subscription_state_t, c_out *C.bool) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	r0 := g_mototrbo_lrrp.SubscriptionState(c_self).Open()
+	_ = r0
+	if c_out != nil {
+		*c_out = C.bool(r0)
+	}
+	if oc.short {
+		return fail(C.DMRGO_ERR_SHORT)
+	}
+	return C.DMRGO_OK
+}
+
+//export dmrgo_lrrp_subscription_state_string
+func dmrgo_lrrp_subscription_state_string(c_self C.dmrgo_lrrp_subscription_state_t, c_out *C.char, c_out_cap C.size_t, c_out_len *C.size_t, c_out_need *C.size_t) (rc C.int) {
+	defer recoverTo(&rc)
+	oc := &outc{}
+	if !lenOK(unsafe.Pointer(c_out), c_out_cap, unsafe.Sizeof(*c_out)) {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	if c_out == nil && c_out_cap > 0 {
+		return fail(C.DMRGO_ERR_ARG)
+	}
+	r0 := g_mototrbo_lrrp.SubscriptionState(c_self).String()
 	_ = r0
 	putStr(c_out, c_out_cap, c_out_len, c_out_need, r0, oc)
 	if oc.short {
@@ -55369,8 +56092,12 @@ func errCode1(e error) C.int {
 		return -160
 	case g_mototrbo_ars.ErrShort:
 		return -161
+	case g_mototrbo_lrrp.ErrInterval:
+		return -247
 	case g_mototrbo_lrrp.ErrLength:
 		return -162
+	case g_mototrbo_lrrp.ErrRequestID:
+		return -248
 	case g_mototrbo_lrrp.ErrShort:
 		return -163
 	case g_mototrbo_lrrp.ErrToken:
@@ -55729,8 +56456,12 @@ func codeErr(code C.int) error {
 		return g_mototrbo_ars.ErrLength
 	case -161:
 		return g_mototrbo_ars.ErrShort
+	case -247:
+		return g_mototrbo_lrrp.ErrInterval
 	case -162:
 		return g_mototrbo_lrrp.ErrLength
+	case -248:
+		return g_mototrbo_lrrp.ErrRequestID
 	case -163:
 		return g_mototrbo_lrrp.ErrShort
 	case -164:
@@ -56032,7 +56763,11 @@ func knownCode(code C.int) bool {
 		return true
 	case -161:
 		return true
+	case -247:
+		return true
 	case -162:
+		return true
+	case -248:
 		return true
 	case -163:
 		return true

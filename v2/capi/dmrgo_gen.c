@@ -156,8 +156,12 @@ const char *dmrgo__gen_strerror(int status) {
 		return "ars: length does not match the message";
 	case -161:
 		return "ars: message too short";
+	case -247:
+		return "lrrp: interval is 0";
 	case -162:
 		return "lrrp: length does not match the message";
+	case -248:
+		return "lrrp: request ID has no usable length";
 	case -163:
 		return "lrrp: message too short";
 	case -164:

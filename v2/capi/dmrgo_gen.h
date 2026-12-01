@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-#define DMRGO_ABI_VERSION 5
+#define DMRGO_ABI_VERSION 6
 
 /* DMRGO_USER_T is the type of the user value of a callback or vtable. The library builds with uintptr_t, which has the same size and passing. */
 #ifndef DMRGO_USER_T
@@ -449,6 +449,10 @@ typedef struct dmrgo_lrrp_point3d_whole_t dmrgo_lrrp_point3d_whole_t;
 typedef struct dmrgo_lrrp_report_t dmrgo_lrrp_report_t;
 /* Go: lrrp.Request. Request holds the tokens of a request. */
 typedef struct dmrgo_lrrp_request_t dmrgo_lrrp_request_t;
+/* Go: lrrp.Subscription. Subscription is the state of one triggered location request that a server keeps with a radio: its ID, the interval and what the radio answered and reported. */
+typedef struct dmrgo_lrrp_subscription_t dmrgo_lrrp_subscription_t;
+/* Go: lrrp.SubscriptionParams. SubscriptionParams are the periods that Settle and Status apply. */
+typedef struct dmrgo_lrrp_subscription_params_t dmrgo_lrrp_subscription_params_t;
 /* Go: lrrp.Time. Time is the UTC time of a position (token 0x34). */
 typedef struct dmrgo_lrrp_time_t dmrgo_lrrp_time_t;
 /* Go: tms.Header. Header is the first header octet of a message. */
@@ -931,8 +935,12 @@ typedef uint8_t dmrgo_ars_failure_reason_t;
 typedef uint8_t dmrgo_ars_type_t;
 /* Go: lrrp.DocumentID. DocumentID identifies the kind of a message. */
 typedef uint8_t dmrgo_lrrp_document_id_t;
+/* Go: lrrp.ResultClass. ResultClass tells what a ResultCode means for the request that it answers. */
+typedef uint8_t dmrgo_lrrp_result_class_t;
 /* Go: lrrp.ResultCode. ResultCode is the result code of an answer or report (tokens 0x37 and 0x39). */
 typedef uint32_t dmrgo_lrrp_result_code_t;
+/* Go: lrrp.SubscriptionState. SubscriptionState is the state of a Subscription. */
+typedef uint8_t dmrgo_lrrp_subscription_state_t;
 /* Go: lrrp.TriggerCondition. TriggerCondition is the condition of a triggered request that sends a report (token 0x4A). */
 typedef uint32_t dmrgo_lrrp_trigger_condition_t;
 /* Go: tms.Encoding. Encoding is the 5-bit character coding of the text. */
@@ -3573,6 +3581,8 @@ struct dmrgo_lip_element_t {
 struct dmrgo_location_fix_t {
 	/* Format is the format of the report. */
 	dmrgo_location_format_t format;
+	/* Document is the LRRP document of the report or answer, for DMRGO_LOCATION_FORMAT_LRRP, so that one decode tells a Triggered Answer from a Triggered Report. It is 0 for the other formats. */
+	dmrgo_lrrp_document_id_t document;
 	/* Source and Destination are the radio IDs of the data packet. */
 	uint32_t source;
 	/* Source and Destination are the radio IDs of the data packet. */
@@ -3877,6 +3887,32 @@ struct dmrgo_lrrp_message_t {
 	dmrgo_lrrp_request_t request;
 	/* Report holds the tokens of a report or answer document. */
 	dmrgo_lrrp_report_t report;
+};
+
+struct dmrgo_lrrp_subscription_t {
+	/* ID holds the request ID in its first IDLength octets. */
+	uint8_t id[16];
+	uint8_t id_length;
+	/* Interval is the period that the request asked for. */
+	dmrgo_duration_t interval;
+	/* State is the stored state, never DMRGO_LRRP_SUBSCRIPTION_STALE. The zero value is the state of a subscription with no request. */
+	dmrgo_lrrp_subscription_state_t state;
+	/* Result is the result code of the last answer that carried a code other than an accepted one, when HasResult is set. */
+	dmrgo_lrrp_result_code_t result;
+	bool has_result;
+	/* SentAt is the time of the last request or stop request that was sent, AnsweredAt of the last accepted answer and ReportedAt of the last report, each as the time of the caller's clock, such as the time since the Unix epoch; each is 0 when there was none. */
+	dmrgo_duration_t sent_at;
+	/* SentAt is the time of the last request or stop request that was sent, AnsweredAt of the last accepted answer and ReportedAt of the last report, each as the time of the caller's clock, such as the time since the Unix epoch; each is 0 when there was none. */
+	dmrgo_duration_t answered_at;
+	/* SentAt is the time of the last request or stop request that was sent, AnsweredAt of the last accepted answer and ReportedAt of the last report, each as the time of the caller's clock, such as the time since the Unix epoch; each is 0 when there was none. */
+	dmrgo_duration_t reported_at;
+};
+
+struct dmrgo_lrrp_subscription_params_t {
+	/* StaleIntervals is the number of intervals without a report or an answer after which an accepted or reporting subscription is stale. 0 turns the stale state off. */
+	uint32_t stale_intervals;
+	/* AnswerWait is how long a request or a stop request waits for its answer. 0 means no limit. */
+	dmrgo_duration_t answer_wait;
 };
 
 struct dmrgo_tms_header_t {
@@ -6031,7 +6067,9 @@ struct dmrgo_voice_transmitter_config_t {
 #define DMRGO_ERR_LOCATION_FORMAT (-238)
 #define DMRGO_ERR_LOCATION_NO_FIX (-158)
 #define DMRGO_ERR_LOCATION_NO_POSITION (-159)
+#define DMRGO_ERR_LRRP_INTERVAL (-247)
 #define DMRGO_ERR_LRRP_LENGTH (-162)
+#define DMRGO_ERR_LRRP_REQUEST_ID (-248)
 #define DMRGO_ERR_LRRP_SHORT (-163)
 #define DMRGO_ERR_LRRP_TOKEN (-164)
 #define DMRGO_ERR_LRRP_VARINT (-165)
@@ -7595,8 +7633,14 @@ struct dmrgo_voice_transmitter_config_t {
 #define DMRGO_LRRP_DOCUMENT_TRIGGERED_REQUEST ((dmrgo_lrrp_document_id_t)9)
 /* Go: lrrp.DocumentUnsolicitedReport. a position sent without a request */
 #define DMRGO_LRRP_DOCUMENT_UNSOLICITED_REPORT ((dmrgo_lrrp_document_id_t)19)
+/* Go: lrrp.MaxRequestIDLength. MaxRequestIDLength is the longest request ID that the builders accept. */
+#define DMRGO_LRRP_MAX_REQUEST_ID_LENGTH 16
+/* Go: lrrp.ResultAccepted. ResultAccepted is a result of a request that the radio runs. */
+#define DMRGO_LRRP_RESULT_ACCEPTED ((dmrgo_lrrp_result_class_t)1)
 /* Go: lrrp.ResultDuplicateRequest. the request ID is already in use */
 #define DMRGO_LRRP_RESULT_DUPLICATE_REQUEST ((dmrgo_lrrp_result_code_t)22)
+/* Go: lrrp.ResultFatal. ResultFatal is a result that ends the request: the radio refused it or cannot process it. */
+#define DMRGO_LRRP_RESULT_FATAL ((dmrgo_lrrp_result_class_t)0)
 /* Go: lrrp.ResultGPSInitializing. the GPS receiver has no good fix yet */
 #define DMRGO_LRRP_RESULT_GPS_INITIALIZING ((dmrgo_lrrp_result_code_t)512)
 /* Go: lrrp.ResultInvalidCommand. the radio cannot process the request */
@@ -7605,6 +7649,26 @@ struct dmrgo_voice_transmitter_config_t {
 #define DMRGO_LRRP_RESULT_NO_GPS ((dmrgo_lrrp_result_code_t)16)
 /* Go: lrrp.ResultSuccess. the request succeeded */
 #define DMRGO_LRRP_RESULT_SUCCESS ((dmrgo_lrrp_result_code_t)0)
+/* Go: lrrp.ResultTemporary. ResultTemporary is a result of a request that the radio runs, or will run, but that has no position yet because the GPS receiver has no fix. */
+#define DMRGO_LRRP_RESULT_TEMPORARY ((dmrgo_lrrp_result_class_t)2)
+/* Go: lrrp.SubscriptionAccepted. SubscriptionAccepted is a request that the radio answered with an accepted or temporary result, and that has sent no report yet. */
+#define DMRGO_LRRP_SUBSCRIPTION_ACCEPTED ((dmrgo_lrrp_subscription_state_t)3)
+/* Go: lrrp.SubscriptionConfigured. SubscriptionConfigured is a subscription that wants no request to be open: no request was sent. */
+#define DMRGO_LRRP_SUBSCRIPTION_CONFIGURED ((dmrgo_lrrp_subscription_state_t)1)
+/* Go: lrrp.SubscriptionFailed. SubscriptionFailed is a request that the radio refused or did not answer in time. */
+#define DMRGO_LRRP_SUBSCRIPTION_FAILED ((dmrgo_lrrp_subscription_state_t)9)
+/* Go: lrrp.SubscriptionPending. SubscriptionPending is a request that was sent and not answered. */
+#define DMRGO_LRRP_SUBSCRIPTION_PENDING ((dmrgo_lrrp_subscription_state_t)2)
+/* Go: lrrp.SubscriptionReporting. SubscriptionReporting is a request whose reports come. */
+#define DMRGO_LRRP_SUBSCRIPTION_REPORTING ((dmrgo_lrrp_subscription_state_t)4)
+/* Go: lrrp.SubscriptionStale. SubscriptionStale is an accepted or reporting request whose last sign of life is older than the stale period. */
+#define DMRGO_LRRP_SUBSCRIPTION_STALE ((dmrgo_lrrp_subscription_state_t)5)
+/* Go: lrrp.SubscriptionStopFailed. SubscriptionStopFailed is a stop request that was answered with a failure or not answered in time, so that the radio may still send reports. */
+#define DMRGO_LRRP_SUBSCRIPTION_STOP_FAILED ((dmrgo_lrrp_subscription_state_t)8)
+/* Go: lrrp.SubscriptionStopped. SubscriptionStopped is a request that the radio stopped. */
+#define DMRGO_LRRP_SUBSCRIPTION_STOPPED ((dmrgo_lrrp_subscription_state_t)7)
+/* Go: lrrp.SubscriptionStopping. SubscriptionStopping is a stop request that was sent and not answered. */
+#define DMRGO_LRRP_SUBSCRIPTION_STOPPING ((dmrgo_lrrp_subscription_state_t)6)
 /* Go: lrrp.TriggerEmergency. TriggerEmergency sends a report when the radio declares an emergency. */
 #define DMRGO_LRRP_TRIGGER_EMERGENCY ((dmrgo_lrrp_trigger_condition_t)2)
 /* Go: tms.EncodingNone. no coding given */
@@ -10668,6 +10732,8 @@ int dmrgo_location_decoder_new(dmrgo_location_decoder_t **out);
 int dmrgo_location_decoder_free(dmrgo_location_decoder_t *self);
 /* Go: location.Decoder.Decode. Decode returns the position in a data packet, with header h and user data data: an NMEA RMC sentence to UDP port 10110, an LRRP report or answer to UDP port 4001, or a Hytera HDAP location protocol answer or report to UDP port 3003. For a report or answer without a position, such as the answer of a radio without a GNSS fix, an NMEA sentence with an empty position or an HDAP standard answer whose Result is not 0, it returns the Fix, with its Format, addresses, Result, RequestID and the fields that the message has, and DMRGO_ERR_LOCATION_NO_POSITION. It returns DMRGO_ERR_LOCATION_NO_FIX for a packet in none of these formats, for an LRRP request and for an HDAP position out of range, DMRGO_ERR_NIL_ARGUMENT for a NULL h, the errors of the ip, lrrp, nmea and hdap packages for a message that does not decode, and the Fix with DMRGO_ERR_IP_CHECKSUM for a position whose IPv4 or UDP checksum does not match, as the block CRCs of the packet already checked its octets. h may be NULL. */
 int dmrgo_location_decoder_decode(dmrgo_location_decoder_t *self, const dmrgo_pdu_data_header_t *h, const uint8_t *data, size_t data_len, dmrgo_location_fix_t *out);
+/* Go: location.Fix.MatchesRequestID. MatchesRequestID reports whether the report answers the request with ID id, as dmrgo_lrrp_same_request_id compares IDs, so that a short ID and the long ID of the same number match. */
+int dmrgo_location_fix_matches_request_id(const dmrgo_location_fix_t *self, const uint8_t *id, size_t id_len, bool *out);
 /* Go: location.Format.String. String returns the name of f. */
 int dmrgo_location_format_string(dmrgo_location_format_t self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
 /* Go: ars.DecodeMessage. DecodeMessage decodes a Message from data. It returns DMRGO_ERR_ARS_SHORT when data ends inside a field and DMRGO_ERR_ARS_LENGTH when a length does not match the data. */
@@ -10726,12 +10792,20 @@ int dmrgo_lrrp_decode_message_into(dmrgo_lrrp_message_t *m, const uint8_t *data,
 int dmrgo_lrrp_document_id_string(dmrgo_lrrp_document_id_t self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
 /* Go: lrrp.Message.AppendBinary. AppendBinary appends s to dst, with Length set to the length of the data. It returns dst unchanged and a DMRGO_ERR_FIELD_RANGE or another error when a field does not fit. */
 int dmrgo_lrrp_message_append_binary(const dmrgo_lrrp_message_t *self, uint8_t *dst, size_t dst_cap, size_t *dst_len, size_t *dst_need);
+/* Go: lrrp.Message.SetImmediateRequest. SetImmediateRequest makes m an Immediate Location Request for one report, with request ID id. It asks for the same fields as SetTriggeredRequest and returns the same errors, except DMRGO_ERR_LRRP_INTERVAL. */
+int dmrgo_lrrp_message_set_immediate_request(dmrgo_lrrp_message_t *self, const uint8_t *id, size_t id_len, void *arena, size_t arena_cap, size_t *arena_len, size_t *arena_need);
+/* Go: lrrp.Message.SetStopRequest. SetStopRequest makes m a Triggered Location Stop Request for the request with ID id. */
+int dmrgo_lrrp_message_set_stop_request(dmrgo_lrrp_message_t *self, const uint8_t *id, size_t id_len, void *arena, size_t arena_cap, size_t *arena_len, size_t *arena_need);
+/* Go: lrrp.Message.SetTriggeredRequest. SetTriggeredRequest makes m a Triggered Location Request for a periodic report every intervalSeconds, with request ID id, and returns NULL. It returns DMRGO_ERR_ARG for a NULL self, DMRGO_ERR_LRRP_REQUEST_ID for an id of no octet or more than DMRGO_LRRP_MAX_REQUEST_ID_LENGTH, and DMRGO_ERR_LRRP_INTERVAL for an interval of 0; m is unchanged then. */
+int dmrgo_lrrp_message_set_triggered_request(dmrgo_lrrp_message_t *self, const uint8_t *id, size_t id_len, uint32_t interval_seconds, void *arena, size_t arena_cap, size_t *arena_len, size_t *arena_need);
 /* Go: lrrp.Message.String. String returns the fields of s as text, for printing. */
 int dmrgo_lrrp_message_string(const dmrgo_lrrp_message_t *self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
 /* Go: lrrp.OperationError.AppendBinary. AppendBinary appends s to dst. It returns dst unchanged and a DMRGO_ERR_FIELD_RANGE or another error when a field does not fit. */
 int dmrgo_lrrp_operation_error_append_binary(const dmrgo_lrrp_operation_error_t *self, uint8_t *dst, size_t dst_cap, size_t *dst_len, size_t *dst_need);
 /* Go: lrrp.OperationError.String. String returns the fields of s as text, for printing. */
 int dmrgo_lrrp_operation_error_string(const dmrgo_lrrp_operation_error_t *self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
+/* Go: lrrp.ParseSubscriptionState. ParseSubscriptionState returns the state that String names name for, and false for another name. */
+int dmrgo_lrrp_parse_subscription_state(const char *name, size_t name_len, dmrgo_lrrp_subscription_state_t *subscription_state, bool *ok);
 /* Go: lrrp.Point2D.AppendBinary. AppendBinary appends s to dst. It returns dst unchanged and a DMRGO_ERR_FIELD_RANGE or another error when a field does not fit. */
 int dmrgo_lrrp_point2d_append_binary(const dmrgo_lrrp_point2d_t *self, uint8_t *dst, size_t dst_cap, size_t *dst_len, size_t *dst_need);
 /* Go: lrrp.Point2D.String. String returns the fields of s as text, for printing. */
@@ -10750,14 +10824,54 @@ int dmrgo_lrrp_point3d_whole_append_binary(const dmrgo_lrrp_point3d_whole_t *sel
 int dmrgo_lrrp_point3d_whole_string(const dmrgo_lrrp_point3d_whole_t *self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
 /* Go: lrrp.Report.AppendBinary. AppendBinary appends s to dst: each field that is set, as its token and value, in the order of the fields. It returns dst unchanged and a DMRGO_ERR_FIELD_RANGE or another error when a field does not fit. */
 int dmrgo_lrrp_report_append_binary(const dmrgo_lrrp_report_t *self, uint8_t *dst, size_t dst_cap, size_t *dst_len, size_t *dst_need);
+/* Go: lrrp.Report.MatchesRequestID. MatchesRequestID reports whether the report or answer carries the request ID id, in the long or the short form, as SameRequestID compares them. */
+int dmrgo_lrrp_report_matches_request_id(const dmrgo_lrrp_report_t *self, const uint8_t *id, size_t id_len, bool *out);
+/* Go: lrrp.Report.Outcome. Outcome returns the result of the request that the report or answer carries and true: the Result, else the code of the Error, else DMRGO_LRRP_RESULT_SUCCESS for a report with the Success token. */
+int dmrgo_lrrp_report_outcome(const dmrgo_lrrp_report_t *self, dmrgo_lrrp_result_code_t *result_code, bool *ok);
 /* Go: lrrp.Report.String. String returns the fields of s as text, for printing. */
 int dmrgo_lrrp_report_string(const dmrgo_lrrp_report_t *self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
 /* Go: lrrp.Request.AppendBinary. AppendBinary appends s to dst: each field that is set, as its token and value, in the order of the fields. It returns dst unchanged and a DMRGO_ERR_FIELD_RANGE or another error when a field does not fit. */
 int dmrgo_lrrp_request_append_binary(const dmrgo_lrrp_request_t *self, uint8_t *dst, size_t dst_cap, size_t *dst_len, size_t *dst_need);
+/* Go: lrrp.Request.MatchesRequestID. MatchesRequestID reports whether the request carries the request ID id, in the long or the short form, as SameRequestID compares them. */
+int dmrgo_lrrp_request_matches_request_id(const dmrgo_lrrp_request_t *self, const uint8_t *id, size_t id_len, bool *out);
 /* Go: lrrp.Request.String. String returns the fields of s as text, for printing. */
 int dmrgo_lrrp_request_string(const dmrgo_lrrp_request_t *self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
+/* Go: lrrp.ResultClass.String. String returns the name of c. */
+int dmrgo_lrrp_result_class_string(dmrgo_lrrp_result_class_t self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
+/* Go: lrrp.ResultCode.Accepted. Accepted reports whether r is in class DMRGO_LRRP_RESULT_ACCEPTED. */
+int dmrgo_lrrp_result_code_accepted(dmrgo_lrrp_result_code_t self, bool *out);
+/* Go: lrrp.ResultCode.Class. Class returns the class of r as the answer to a request that the sender sent. */
+int dmrgo_lrrp_result_code_class(dmrgo_lrrp_result_code_t self, dmrgo_lrrp_result_class_t *out);
 /* Go: lrrp.ResultCode.String. String returns the name of r. */
 int dmrgo_lrrp_result_code_string(dmrgo_lrrp_result_code_t self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
+/* Go: lrrp.ResultCode.Temporary. Temporary reports whether r is in class DMRGO_LRRP_RESULT_TEMPORARY. */
+int dmrgo_lrrp_result_code_temporary(dmrgo_lrrp_result_code_t self, bool *out);
+/* Go: lrrp.SameRequestID. SameRequestID reports whether a and b are the same request ID. */
+int dmrgo_lrrp_same_request_id(const uint8_t *a, size_t a_len, const uint8_t *b, size_t b_len, bool *out);
+/* Go: lrrp.Subscription.Answer. Answer takes the result of the answer to the request, for a Triggered Answer that matches the ID, and returns whether it changed s. */
+int dmrgo_lrrp_subscription_answer(dmrgo_lrrp_subscription_t *self, dmrgo_lrrp_result_code_t code, dmrgo_duration_t now, bool *out);
+/* Go: lrrp.Subscription.Matches. Matches reports whether id is the request ID of s, as SameRequestID compares IDs. */
+int dmrgo_lrrp_subscription_matches(const dmrgo_lrrp_subscription_t *self, const uint8_t *id, size_t id_len, bool *out);
+/* Go: lrrp.Subscription.Report. Report notes a report of the request at now, and returns whether it changed s. */
+int dmrgo_lrrp_subscription_report(dmrgo_lrrp_subscription_t *self, dmrgo_duration_t now, bool *out);
+/* Go: lrrp.Subscription.RequestID. RequestID returns the request ID. */
+int dmrgo_lrrp_subscription_request_id(const dmrgo_lrrp_subscription_t *self, uint8_t *out, size_t out_cap, size_t *out_len, size_t *out_need);
+/* Go: lrrp.Subscription.Resend. Resend notes that the same request was sent again at now, as the radio may not have got it. */
+int dmrgo_lrrp_subscription_resend(dmrgo_lrrp_subscription_t *self, dmrgo_duration_t now, bool *out);
+/* Go: lrrp.Subscription.Settle. Settle ends the wait for an answer that is older than p->answer_wait at now: a pending request fails and a stop request is a stop that failed. */
+int dmrgo_lrrp_subscription_settle(dmrgo_lrrp_subscription_t *self, dmrgo_duration_t now, const dmrgo_lrrp_subscription_params_t *p, bool *out);
+/* Go: lrrp.Subscription.Start. Start begins a request with ID id and period interval, sent at now, and forgets what the last request had: state, answers and reports. It returns DMRGO_ERR_LRRP_REQUEST_ID, and leaves s unchanged, for an id that is empty or longer than DMRGO_LRRP_MAX_REQUEST_ID_LENGTH. The call sets all of *self and does not read it. */
+int dmrgo_lrrp_subscription_start(dmrgo_lrrp_subscription_t *self, const uint8_t *id, size_t id_len, dmrgo_duration_t interval, dmrgo_duration_t now);
+/* Go: lrrp.Subscription.Status. Status returns the state of s at now: its State after Settle, and DMRGO_LRRP_SUBSCRIPTION_STALE for an accepted or reporting subscription whose last answer or report is p->stale_intervals intervals old, at least one second each. */
+int dmrgo_lrrp_subscription_status(const dmrgo_lrrp_subscription_t *self, dmrgo_duration_t now, const dmrgo_lrrp_subscription_params_t *p, dmrgo_lrrp_subscription_state_t *out);
+/* Go: lrrp.Subscription.StopAnswer. StopAnswer takes the result of a Stop Answer that matches the ID, and returns whether it changed s. */
+int dmrgo_lrrp_subscription_stop_answer(dmrgo_lrrp_subscription_t *self, dmrgo_lrrp_result_code_t code, dmrgo_duration_t now, bool *out);
+/* Go: lrrp.Subscription.StopSent. StopSent notes that a stop request for the request was sent at now. */
+int dmrgo_lrrp_subscription_stop_sent(dmrgo_lrrp_subscription_t *self, dmrgo_duration_t now, bool *out);
+/* Go: lrrp.SubscriptionState.Open. Open reports whether a request with this state may still send reports, so that its ID must be kept to stop it. */
+int dmrgo_lrrp_subscription_state_open(dmrgo_lrrp_subscription_state_t self, bool *out);
+/* Go: lrrp.SubscriptionState.String. String returns the name of s, such as "stop_failed", which ParseSubscriptionState reads. */
+int dmrgo_lrrp_subscription_state_string(dmrgo_lrrp_subscription_state_t self, char *out, size_t out_cap, size_t *out_len, size_t *out_need);
 /* Go: lrrp.Time.AppendBinary. AppendBinary appends the 5 octets of s to dst. It returns dst unchanged and a DMRGO_ERR_FIELD_RANGE when a field does not fit. */
 int dmrgo_lrrp_time_append_binary(const dmrgo_lrrp_time_t *self, uint8_t *dst, size_t dst_cap, size_t *dst_len, size_t *dst_need);
 /* Go: lrrp.Time.String. String returns the fields of s as text, for printing. */
