@@ -165,7 +165,7 @@ func TestLRRP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Format != location.FormatLRRP || f.Source != 5 || !near(f.Latitude, 12.345345, 1e-6) || !near(f.Longitude, 24.668866, 1e-6) ||
+	if f.Format != location.FormatLRRP || f.Document != lrrp.DocumentImmediateReport || f.Source != 5 || !near(f.Latitude, 12.345345, 1e-6) || !near(f.Longitude, 24.668866, 1e-6) ||
 		!f.HasRadius || f.Radius != 99.0/128 || !f.HasSpeed || f.Speed != 6.0/128 || !f.HasTime || f.Year != 2003 || f.HasCourse ||
 		f.HasResult || hex.EncodeToString(f.RequestID[:f.RequestIDLength]) != "2468ace0" {
 		t.Errorf("got %+v", f)
@@ -182,20 +182,27 @@ func TestLRRP(t *testing.T) {
 	if _, err := dec.Decode(&m.Header, m.Data); !errors.Is(err, location.ErrNoFix) {
 		t.Errorf("request: %v", err)
 	}
+	testLRRPAnswers(t, dec)
+}
+
+func testLRRPAnswers(t *testing.T, dec *location.Decoder) {
+	t.Helper()
+	var m packet.Message
 	for _, tt := range []struct {
 		data   string
+		doc    lrrp.DocumentID
 		result uint32
 		id     string
 	}{
-		{"110722042468ace038", 0, "2468ace0"},
-		{"070c22042468ace0390503515355", 5, "2468ace0"},
-		{"07082204000000073710", uint32(lrrp.ResultNoGPS), "00000007"},
-		{"07052307378400", uint32(lrrp.ResultGPSInitializing), "07"},
+		{"110722042468ace038", lrrp.DocumentStopAnswer, 0, "2468ace0"},
+		{"070c22042468ace0390503515355", lrrp.DocumentImmediateReport, 5, "2468ace0"},
+		{"07082204000000073710", lrrp.DocumentImmediateReport, uint32(lrrp.ResultNoGPS), "00000007"},
+		{"07052307378400", lrrp.DocumentImmediateReport, uint32(lrrp.ResultGPSInitializing), "07"},
 	} {
 		m = lrrpPacket(t, tt.data)
 		f, err := dec.Decode(&m.Header, m.Data)
 		if !errors.Is(err, location.ErrNoPosition) || f.Format != location.FormatLRRP || f.Source != 5 || f.Valid ||
-			!f.HasResult || f.Result != tt.result || hex.EncodeToString(f.RequestID[:f.RequestIDLength]) != tt.id {
+			!f.HasResult || f.Result != tt.result || f.Document != tt.doc || hex.EncodeToString(f.RequestID[:f.RequestIDLength]) != tt.id {
 			t.Errorf("%s: %+v, %v", tt.data, f, err)
 		}
 	}
@@ -349,5 +356,29 @@ func TestNotLocation(t *testing.T) {
 	}
 	if location.FormatLRRP.String() != "LRRP" || location.Format(7).String() != "Format(7)" {
 		t.Error("names")
+	}
+}
+
+func TestFixMatchesRequestID(t *testing.T) {
+	t.Parallel()
+
+	dec := new(location.Decoder)
+	long := lrrpPacket(t, "07082204000000073710")
+	f, _ := dec.Decode(&long.Header, long.Data)
+	if !f.MatchesRequestID([]byte{7}) || !f.MatchesRequestID([]byte{0, 0, 0, 7}) || f.MatchesRequestID([]byte{8}) || f.MatchesRequestID(nil) {
+		t.Errorf("long ID %+v", f)
+	}
+	short := lrrpPacket(t, "07052307378400")
+	f, _ = dec.Decode(&short.Header, short.Data)
+	if !f.MatchesRequestID([]byte{7}) || !f.MatchesRequestID([]byte{0, 0, 0, 7}) || f.MatchesRequestID([]byte{0, 0, 0, 8}) {
+		t.Errorf("short ID %+v", f)
+	}
+	none := lrrpPacket(t, "0d0e6910000000f00000008101205647")
+	f, _ = dec.Decode(&none.Header, none.Data)
+	if f.MatchesRequestID([]byte{0}) || f.MatchesRequestID([]byte{1}) {
+		t.Errorf("no ID %+v", f)
+	}
+	if (*location.Fix)(nil).MatchesRequestID([]byte{1}) {
+		t.Error("nil Fix matches")
 	}
 }

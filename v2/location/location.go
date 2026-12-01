@@ -49,6 +49,10 @@ func (f Format) String() string {
 type Fix struct {
 	// Format is the format of the report.
 	Format Format
+	// Document is the LRRP document of the report or answer, for
+	// FormatLRRP, so that one decode tells a Triggered Answer from a
+	// Triggered Report. It is 0 for the other formats.
+	Document lrrp.DocumentID
 	// Source and Destination are the radio IDs of the data packet.
 	Source, Destination uint32
 	// Valid reports a position from a GNSS fix. An NMEA sentence with
@@ -87,6 +91,13 @@ type Fix struct {
 	// An LRRP request ID longer than 16 octets gives RequestIDLength 0.
 	RequestID       [16]byte
 	RequestIDLength uint8
+}
+
+// MatchesRequestID reports whether the report answers the request with ID
+// id, as lrrp.SameRequestID compares IDs, so that a short ID and the long
+// ID of the same number match. It is false for a Fix without a request ID.
+func (f *Fix) MatchesRequestID(id []byte) bool {
+	return f != nil && int(f.RequestIDLength) <= len(f.RequestID) && lrrp.SameRequestID(f.RequestID[:f.RequestIDLength], id)
 }
 
 const knot = 1852.0 / 3600
@@ -185,14 +196,9 @@ func fromReport(f Fix, m *lrrp.Message) (Fix, error) {
 	default:
 	}
 	r := &m.Report
-	f.Format = FormatLRRP
-	switch {
-	case r.HasResult:
-		f.Result, f.HasResult = uint32(r.Result), true
-	case r.HasError:
-		f.Result, f.HasResult = uint32(r.Error.Code), true
-	case r.Success:
-		f.HasResult = true
+	f.Format, f.Document = FormatLRRP, m.Document
+	if code, ok := r.Outcome(); ok {
+		f.Result, f.HasResult = uint32(code), true
 	}
 	switch {
 	case r.HasRequestID && len(r.RequestID) <= len(f.RequestID):
