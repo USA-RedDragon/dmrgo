@@ -173,8 +173,8 @@ func defineFlags(fs *flag.FlagSet) options {
 
 <!-- docgen:text text="go run github.com/USA-RedDragon/docgen@{docgen} update\ngo run github.com/USA-RedDragon/docgen@{docgen} check" code=sh -->
 ```sh
-go run github.com/USA-RedDragon/docgen@v0.1.0 update
-go run github.com/USA-RedDragon/docgen@v0.1.0 check
+go run github.com/USA-RedDragon/docgen@v0.2.1 update
+go run github.com/USA-RedDragon/docgen@v0.2.1 check
 ```
 <!-- /docgen:text -->
 

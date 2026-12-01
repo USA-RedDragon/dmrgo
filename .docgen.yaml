@@ -2,4 +2,4 @@ docs: docs
 module: v2
 jobs: 2
 vars:
-  docgen: v0.1.0
+  docgen: v0.2.1

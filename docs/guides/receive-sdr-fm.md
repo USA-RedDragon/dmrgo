@@ -144,7 +144,7 @@ call from 3002068 to 9 ended after 12 voice bursts
 
 The rxaudio example on a PC, with silence as its input:
 
-<!-- docgen:output cmd=v2/examples/rxaudio -->
+<!-- docgen:output cmd=v2/examples/rxaudio empty=true -->
 ```text
 
 ```
