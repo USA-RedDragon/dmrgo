@@ -314,6 +314,9 @@
 //   - ars.ErrShort, ars.ErrLength, tms.ErrShort, tms.ErrLength,
 //     lrrp.ErrShort, lrrp.ErrLength, lrrp.ErrToken, lrrp.ErrVarint:
 //     returned by the MOTOTRBO decoders.
+//   - lrrp.ErrRequestID, lrrp.ErrInterval: returned by the LRRP request
+//     builders and Subscription.Start for a request ID or an interval that
+//     they cannot send.
 //   - hdap.ErrShort, hdap.ErrLength, hdap.ErrSignature, hdap.ErrText:
 //     returned by the HDAP decoders.
 //   - dmrd.ErrShort, dmrd.ErrLength, dmrd.ErrSignature, dmrd.ErrText,

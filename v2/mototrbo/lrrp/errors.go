@@ -17,3 +17,11 @@ var (
 	// ErrVarint is returned for a number that does not fit its field.
 	ErrVarint = errors.New("lrrp: number does not fit its field")
 )
+
+var (
+	// ErrRequestID is returned by the request builders for a request ID
+	// that is empty or longer than MaxRequestIDLength.
+	ErrRequestID = errors.New("lrrp: request ID has no usable length")
+	// ErrInterval is returned by SetTriggeredRequest for an interval of 0.
+	ErrInterval = errors.New("lrrp: interval is 0")
+)

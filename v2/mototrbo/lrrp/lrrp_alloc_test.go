@@ -25,3 +25,26 @@ func TestAllocs(t *testing.T) {
 		t.Errorf("%.1f allocations per run, want 0", n)
 	}
 }
+
+func TestAllocsBuild(t *testing.T) {
+	m := new(lrrp.Message)
+	id := []byte{1, 2, 3, 4}
+	buf := make([]byte, 0, 64)
+	n := allocstest.PerRun(t, 50, func() {
+		if err := m.SetTriggeredRequest(id, 60); err != nil {
+			panic(err)
+		}
+		if _, err := m.AppendBinary(buf[:0]); err != nil {
+			panic(err)
+		}
+		if err := m.SetStopRequest(id); err != nil {
+			panic(err)
+		}
+		if _, err := m.AppendBinary(buf[:0]); err != nil {
+			panic(err)
+		}
+	})
+	if n != 0 {
+		t.Errorf("%.1f allocations per run, want 0", n)
+	}
+}
