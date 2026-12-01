@@ -32,13 +32,13 @@ The ABI number of each release:
 | v2.0.0 to v2.0.3 | 1 | `libdmrgo.so.1` |
 | v2.0.4 and v2.0.5 | 2 | `libdmrgo.so.2` |
 | v2.0.6 to v2.0.8 | 3 | `libdmrgo.so.3` |
-| the release after v2.0.8 | 4 | `libdmrgo.so.4` |
+| the release after v2.0.8 | 6 | `libdmrgo.so.6` |
 
 `v2/capi/abi.txt` holds the ABI number and each C declaration of the current ABI. The generated header `v2/capi/dmrgo_gen.h` defines the number:
 
 <!-- docgen:code file=v2/capi/dmrgo_gen.h symbol=DMRGO_ABI_VERSION -->
 ```c
-#define DMRGO_ABI_VERSION 5
+#define DMRGO_ABI_VERSION 6
 ```
 <!-- /docgen:code -->
 
